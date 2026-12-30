@@ -1,0 +1,6 @@
+# سطر لكل بروكسي — امسح # من السطر لما تحط بروكسيك
+# الصيغ المدعومة:
+# host:port
+# host:port:user:pass
+# http://user:pass@host:port
+# socks5://user:pass@host:port
