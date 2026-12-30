@@ -65,7 +65,19 @@ async function getBrowser() {
   if (!browserPromise) {
     browserPromise = chromium.launch({
       headless: HEADLESS,
-      args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-blink-features=AutomationControlled'],
+      args: [
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-dev-shm-usage',
+        '--disable-gpu',
+        '--no-zygote',
+        '--single-process',
+        '--disable-extensions',
+        '--disable-blink-features=AutomationControlled'
+      ],
+    }).catch(err => {
+      browserPromise = null;
+      throw err;
     });
   }
   return browserPromise;
@@ -76,8 +88,15 @@ const newJob = () => ({ id: Math.random().toString(36).slice(2, 8), running: tru
 const logTo = (job, msg) => { job.log.push(`${new Date().toLocaleTimeString('ar-SA')} · ${msg}`); if (job.log.length > 300) job.log.shift(); };
 
 async function runView({ url, actions, proxy, account, job, index }) {
-  const browser = await getBrowser();
-  const device = pick([devices['iPhone 13'], devices['iPhone 14'], devices['Pixel 7']].filter(Boolean)) || {};
+  let browser;
+  try {
+    browser = await getBrowser();
+  } catch (e) {
+    logTo(job, `#${index} ❌ فشل تشغيل المتصفح: ${String(e.message || e).slice(0, 60)}`);
+    return false;
+  }
+
+  const device = pick([devices['iPhone 13'], devices['Pixel 7']].filter(Boolean)) || {};
   const ctxOpts = {
     ...device,
     locale: 'ar-SA',
@@ -86,7 +105,9 @@ async function runView({ url, actions, proxy, account, job, index }) {
   if (proxy) ctxOpts.proxy = proxy;
 
   const context = await browser.newContext(ctxOpts);
+  await context.route('**/*.{png,jpg,jpeg,gif,webp,svg,woff,woff2,ttf}', route => route.abort());
   const page = await context.newPage();
+
   try {
     if (account && (actions.like || actions.save || actions.follow)) {
       await context.addCookies(account.cookies);
@@ -128,7 +149,7 @@ async function runView({ url, actions, proxy, account, job, index }) {
 }
 
 app.post('/api/start', async (req, res) => {
-  const { url, views = 10, like = false, save = false, follow = false, concurrency = 2 } = req.body || {};
+  const { url, views = 10, like = false, save = false, follow = false, concurrency = 1 } = req.body || {};
   if (!/^https?:\/\/(www\.|vm\.|vt\.)?tiktok\.com\//i.test(url || '')) {
     return res.status(400).json({ error: 'رابط تيك توك غير صالح' });
   }
@@ -140,7 +161,7 @@ app.post('/api/start', async (req, res) => {
   res.json({ jobId: job.id, total: job.total, proxies: proxies.length, accounts: accounts.length });
 
   const actions = { like: !!like, save: !!save, follow: !!follow };
-  const workers = Math.max(1, Math.min(5, parseInt(concurrency) || 2));
+  const workers = 1;
   let next = 0;
   const work = async () => {
     while (next < job.total) {
