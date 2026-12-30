@@ -41,7 +41,62 @@ function parseProxy(line) {
   if (auth) { out.username = auth.username; out.password = auth.password; }
   return out;
 }
-const loadProxies = () => readLines('proxies.txt').map(parseProxy).filter(Boolean);
+const loadLocalProxies = () => readLines('proxies.txt').map(parseProxy).filter(Boolean);
+
+let cachedProxies = [];
+let lastFetchTime = 0;
+
+async function getSmartProxies(forceRefresh = false) {
+  const now = Date.now();
+  if (!forceRefresh && cachedProxies.length >= 15 && (now - lastFetchTime) < 10 * 60 * 1000) {
+    return [...cachedProxies];
+  }
+
+  const urls = [
+    'https://proxyscrape.com',
+    'https://proxyscrape.com'
+  ];
+  let fresh = [];
+
+  try {
+    const [httpRes, socksRes] = await Promise.all([
+      fetch(urls[0], { signal: AbortSignal.timeout(6000) }),
+      fetch(urls[1], { signal: AbortSignal.timeout(6000) })
+    ]);
+    const httpText = await httpRes.text();
+    const socksText = await socksRes.text();
+
+    const httpList = httpText.split(/\r?\n/).map(s => s.trim()).filter(Boolean).slice(0, 60).map(s => parseProxy(`http://${s}`));
+    const socksList = socksText.split(/\r?\n/).map(s => s.trim()).filter(Boolean).slice(0, 60).map(s => parseProxy(`socks5://${s}`));
+
+    fresh = [...httpList, ...socksList].filter(Boolean);
+    // خلط القائمة عشوائياً
+    for (let i = fresh.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [fresh[i], fresh[j]] = [fresh[j], fresh[i]];
+    }
+  } catch (e) {
+    console.log('ProxyScrape fetch error, using local proxies');
+  }
+
+  const local = loadLocalProxies();
+  const combined = [...local, ...fresh];
+  if (combined.length > 0) {
+    cachedProxies = combined;
+    lastFetchTime = now;
+  }
+  return [...cachedProxies];
+}
+
+async function resolveShortUrl(rawUrl) {
+  if (!/(vm|vt)\.tiktok\.com/i.test(rawUrl)) return rawUrl;
+  try {
+    const res = await fetch(rawUrl, { method: 'HEAD', redirect: 'follow', signal: AbortSignal.timeout(5000) });
+    return res.url || rawUrl;
+  } catch {
+    return rawUrl;
+  }
+}
 
 function loadAccounts() {
   return readLines('accounts.txt').map(raw => {
@@ -98,35 +153,35 @@ async function runView({ url, actions, proxy, account, job, index }) {
       await context.addCookies(account.cookies);
       logTo(job, `#${index} حساب ${account.id}…`);
     }
-    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 });
-    await sleep(rnd(1500, 2500));
+    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 12000 });
+    await sleep(rnd(1200, 2000));
 
     await page.evaluate(() => {
       const v = document.querySelector('video');
       if (v) { v.muted = true; v.play().catch(() => {}); }
     }).catch(() => {});
 
-    const secs = rnd(4, 7);
+    const secs = rnd(4, 6);
     await sleep(secs * 1000);
 
     const did = [];
     if (actions.like) {
       const el = await page.$('[data-e2e="like-icon"], button[data-e2e="like-btn"]');
-      if (el) { await el.click({ timeout: 5000 }).catch(() => {}); did.push('لايك'); }
+      if (el) { await el.click({ timeout: 4000 }).catch(() => {}); did.push('لايك'); }
     }
     if (actions.save) {
       const el = await page.$('[data-e2e="favorite-icon"], button[data-e2e="favorite-btn"]');
-      if (el) { await el.click({ timeout: 5000 }).catch(() => {}); did.push('حفظ'); }
+      if (el) { await el.click({ timeout: 4000 }).catch(() => {}); did.push('حفظ'); }
     }
     if (actions.follow) {
       const el = await page.$('[data-e2e="follow-button"], button:has-text("متابعة"), button:has-text("Follow")');
-      if (el) { await el.click({ timeout: 5000 }).catch(() => {}); did.push('متابعة'); }
+      if (el) { await el.click({ timeout: 4000 }).catch(() => {}); did.push('متابعة'); }
     }
-    await sleep(rnd(500, 1000));
+    await sleep(rnd(400, 800));
     logTo(job, `#${index} ✅ مشاهدة ${secs}ث${did.length ? ' + ' + did.join('/') : ''}${proxy ? ' عبر ' + proxy.server : ' بدون بروكسي'}`);
     return true;
   } catch (e) {
-    logTo(job, `#${index} ❌ ${String(e.message || e).split('\n')[0].slice(0, 80)}`);
+    logTo(job, `#${index} ❌ ${String(e.message || e).split('\n')[0].slice(0, 75)}`);
     return false;
   } finally {
     if (browser) await browser.close().catch(() => {});
@@ -138,21 +193,35 @@ app.post('/api/start', async (req, res) => {
   if (!/^https?:\/\/(www\.|vm\.|vt\.)?tiktok\.com\//i.test(url || '')) {
     return res.status(400).json({ error: 'رابط تيك توك غير صالح' });
   }
-  const proxies = loadProxies();
+  let proxies = await getSmartProxies(true);
   const accounts = loadAccounts();
   const job = newJob();
   job.total = Math.max(1, Math.min(500, parseInt(views) || 10));
   jobs.set(job.id, job);
   res.json({ jobId: job.id, total: job.total, proxies: proxies.length, accounts: accounts.length });
 
+  const targetUrl = await resolveShortUrl(url);
+  if (targetUrl !== url) logTo(job, `🔗 تم فك اختصار الرابط تلقائياً`);
+
   const actions = { like: !!like, save: !!save, follow: !!follow };
   for (let i = 1; i <= job.total; i++) {
-    const proxy = proxies.length ? proxies[(i - 1) % proxies.length] : null;
+    if (proxies.length === 0) proxies = await getSmartProxies(true);
+    const proxy = proxies.length ? proxies[i % proxies.length] : null;
     const account = accounts.length ? accounts[(i - 1) % accounts.length] : null;
-    const ok = await runView({ url, actions, proxy, account, job, index: i });
-    ok ? job.ok++ : job.fail++;
+
+    const ok = await runView({ url: targetUrl, actions, proxy, account, job, index: i });
+    if (ok) {
+      job.ok++;
+    } else {
+      job.fail++;
+      // استبعاد البروكسي الفاشل فوراً عشان ما يتكرر
+      if (proxy) {
+        proxies = proxies.filter(p => p.server !== proxy.server);
+        cachedProxies = cachedProxies.filter(p => p.server !== proxy.server);
+      }
+    }
     job.done++;
-    await sleep(1500);
+    await sleep(1000);
   }
   job.running = false;
 });
@@ -163,8 +232,9 @@ app.get('/api/job/:id', (req, res) => {
   res.json(job);
 });
 
-app.get('/api/info', (req, res) => {
-  res.json({ proxies: loadProxies().length, accounts: loadAccounts().length, headless: HEADLESS });
+app.get('/api/info', async (req, res) => {
+  const proxies = await getSmartProxies();
+  res.json({ proxies: proxies.length, accounts: loadAccounts().length, headless: HEADLESS });
 });
 
 app.listen(PORT, '0.0.0.0', () => console.log(`TikBoost LIVE → http://localhost:${PORT}`));
