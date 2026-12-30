@@ -91,7 +91,7 @@ async function runView({ url, actions, proxy, account, job, index }) {
     if (proxy) ctxOpts.proxy = proxy;
 
     const context = await browser.newContext(ctxOpts);
-    await context.route('**/*.{png,jpg,jpeg,gif,webp,svg,woff,woff2,ttf,mp4,webm}', route => route.abort());
+    await context.route('**/*.{png,jpg,jpeg,gif,webp,svg,woff,woff2,ttf}', route => route.abort());
     const page = await context.newPage();
 
     if (account && (actions.like || actions.save || actions.follow)) {
@@ -100,6 +100,11 @@ async function runView({ url, actions, proxy, account, job, index }) {
     }
     await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 });
     await sleep(rnd(1500, 2500));
+
+    await page.evaluate(() => {
+      const v = document.querySelector('video');
+      if (v) { v.muted = true; v.play().catch(() => {}); }
+    }).catch(() => {});
 
     const secs = rnd(4, 7);
     await sleep(secs * 1000);
