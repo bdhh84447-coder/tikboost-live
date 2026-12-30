@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تيك-بوست LIVE</title>
+<style>
+:root{--bg:#0c0a16;--card:rgba(255,255,255,.045);--line:rgba(255,255,255,.09);--pri:#ff2d6f;--pri2:#7c5cff}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(900px 500px at 80% -10%,#3a1650 0%,transparent 60%),radial-gradient(700px 400px at 0% 10%,#12233f 0%,transparent 60%),var(--bg);color:#eef0ff;font-family:-apple-system,"SF Arabic","Segoe UI",Tahoma,sans-serif;padding:18px 14px 60px}
+.wrap{max-width:520px;margin:0 auto}
+header{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.logo{width:52px;height:52px;border-radius:16px;background:linear-gradient(135deg,#2bd2ff,#7c5cff 55%,#ff2d6f);display:grid;place-items:center;font-size:26px}
+h1{margin:0;font-size:28px;font-weight:900}
+h1 span{background:linear-gradient(135deg,#2bd2ff,#7c5cff);-webkit-background-clip:text;color:transparent}
+.live{background:linear-gradient(135deg,#2bd2ff,#7c5cff);color:#08101f;font-size:11px;font-weight:800;padding:3px 9px;border-radius:8px;margin-inline-start:6px;vertical-align:middle}
+.desc{color:#9aa0bd;font-size:13px;margin:6px 0 14px}
+.pills{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.pill{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:7px 12px;font-size:12.5px;color:#cdd2ea}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#39d98a;margin-inline-start:6px;box-shadow:0 0 10px #39d98a}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+.card h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.num{width:20px;height:20px;border-radius:50%;background:linear-gradient(135deg,var(--pri),var(--pri2));font-size:11px;display:grid;place-items:center;color:#fff}
+.row{display:flex;gap:8px}
+input,select{flex:1;background:#0d1020;border:1px solid var(--line);color:#eef0ff;border-radius:12px;padding:12px;font-size:14px;outline:none;width:100%}
+button{border:0;border-radius:12px;padding:12px 16px;font-size:14px;font-weight:800;cursor:pointer;color:#fff;background:linear-gradient(135deg,var(--pri),#ff5470);white-space:nowrap}
+button:disabled{opacity:.5}
+.packs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pack{border:1px solid var(--line);border-radius:14px;padding:11px;cursor:pointer;background:#0f1324;position:relative;text-align:right}
+.pack.on{border-color:var(--pri);background:linear-gradient(160deg,rgba(255,45,111,.18),rgba(124,92,255,.10))}
+.pack small{display:block;color:#8e94b3;font-size:11px;margin-top:3px}
+.badge{position:absolute;top:-8px;left:8px;background:linear-gradient(135deg,var(--pri),var(--pri2));font-size:10px;padding:2px 7px;border-radius:8px;font-weight:800}
+.checks{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chk{display:flex;align-items:center;gap:6px;background:#0f1324;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;cursor:pointer}
+.chk input{width:16px;height:16px;flex:none;accent-color:#ff2d6f}
+.bar{height:8px;border-radius:99px;background:#161b30;overflow:hidden;margin:10px 0 6px}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2bd2ff,#7c5cff,#ff2d6f);transition:width .3s}
+.stat{font-size:12.5px;color:#9aa0bd}
+#log{background:#080b18;border:1px solid var(--line);border-radius:14px;padding:10px;font-size:12px;line-height:1.7;height:170px;overflow:auto;white-space:pre-wrap;color:#b9c0dd;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">🎵</div>
+    <h1><span>تيك-بوست</span><span class="live">LIVE</span></h1>
+  </header>
+  <div class="desc">متصفح حقيقي + بروكسي + حسابات — مشاهدات ولايكات فعلية</div>
+
+  <div class="pills">
+    <div class="pill">🌐 بروكسي: <b id="pProxy">…</b></div>
+    <div class="pill">👤 حسابات: <b id="pAcc">…</b></div>
+    <div class="pill">السيرفر متصل <span class="dot"></span></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">1</span> رابط الفيديو</h2>
+    <input id="url" placeholder="https://www.tiktok.com/@user/video/...">
+  </div>
+
+  <div class="card">
+    <h2><span class="num">2</span> الباقة</h2>
+    <div class="packs">
+      <div class="pack on" data-v="10"><span class="badge">الأكثر طلبًا</span><b>انفجار مشاهدات</b><small>10 مشاهدات</small></div>
+      <div class="pack" data-v="50"><b>👁️ دفعة قوية</b><small>50 مشاهدة</small></div>
+      <div class="pack" data-v="200"><b>🚀 تضخيم</b><small>200 مشاهدة</small></div>
+      <div class="pack" data-v="500"><b>👑 وحش</b><small>500 مشاهدة</small></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <input id="views" type="number" min="1" max="500" value="10">
+      <select id="conc"><option value="1">تزامن 1</option><option value="2" selected>تزامن 2</option><option value="3">تزامن 3</option></select>
+    </div>
+    <div class="checks">
+      <label class="chk"><input type="checkbox" id="like">❤️ لايك</label>
+      <label class="chk"><input type="checkbox" id="save">🔖 حفظ</label>
+      <label class="chk"><input type="checkbox" id="follow">➕ متابعة</label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">3</span> التشغيل</h2>
+    <button id="start" style="width:100%">ابدأ الآن ⚡</button>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="stat" id="stat">جاهز</div>
+    <div id="log"></div>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+let timer = null;
+
+fetch('/api/info').then(r=>r.json()).then(r=>{
+  $('#pProxy').textContent = r.proxies;
+  $('#pAcc').textContent = r.accounts;
+}).catch(()=>{});
+
+document.querySelectorAll('.pack').forEach(p=>p.onclick=()=>{
+  document.querySelectorAll('.pack').forEach(x=>x.classList.remove('on'));
+  p.classList.add('on'); $('#views').value = p.dataset.v;
+});
+
+$('#start').onclick = async () => {
+  const body = {
+    url: $('#url').value.trim(),
+    views: +$('#views').value,
+    like: $('#like').checked,
+    save: $('#save').checked,
+    follow: $('#follow').checked,
+    concurrency: +$('#conc').value,
+  };
+  if (!body.url) { alert('الصق رابط الفيديو أول'); return; }
+  $('#start').disabled = true; $('#log').textContent = '';
+  const r = await fetch('/api/start',{
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
+  }).then(r=>r.json());
+  if (r.error) { $('#start').disabled = false; return alert(r.error); }
+
+  $('#log').textContent = `بدأت المهمة: ${r.total} مشاهدة · بروكسي ${r.proxies} · حسابات ${r.accounts}\n`;
+  clearInterval(timer);
+  timer = setInterval(async()=>{
+    const j = await fetch('/api/job/'+r.jobId).then(r=>r.json());
+    $('#bar').style.width = Math.round(j.done/j.total*100)+'%';
+    $('#stat').textContent = `تم ${j.done} من ${j.total} · نجح ${j.ok} · فشل ${j.fail}`;
+    $('#log').textContent = j.log.join('\n');
+    $('#log').scrollTop = 1e9;
+    if (!j.running) { clearInterval(timer); $('#start').disabled = false; }
+  }, 900);
+};
+</script>
+</body>
+</html>
